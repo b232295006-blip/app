@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
-import '../i18n.dart';
+import '../anim.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data_service.dart';
@@ -15,6 +15,8 @@ class NotificationWatcher extends ChangeNotifier {
 
   final GlobalKey<ScaffoldMessengerState> messengerKey =
       GlobalKey<ScaffoldMessengerState>();
+
+  final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
 
   RealtimeChannel? _ch;
   String? _uid;
@@ -52,35 +54,11 @@ class NotificationWatcher extends ChangeNotifier {
   void _onInsert(Map<String, dynamic> row) {
     try {
       final n = AppNotification.fromMap(row);
-      messengerKey.currentState
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 5),
-            backgroundColor: const Color(0xFF101828),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  n.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (n.body != null && n.body!.isNotEmpty)
-                  Text(
-                    n.body!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-              ],
-            ),
-          ),
-        );
+      final overlay = navKey.currentState?.overlay;
+      if (overlay != null) {
+        final body = (n.body != null && n.body!.isNotEmpty) ? '\n${n.body}' : '';
+        showMascotToastOn(overlay, '${n.title}$body', kind: ToastKind.info);
+      }
     } catch (_) {}
     notifyListeners();
   }

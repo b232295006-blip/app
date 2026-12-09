@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 
@@ -150,10 +151,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
   }
 
   void _showNotice(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    showMascotToast(context, message);
   }
 
   List<_DirectContact> get _filteredContacts {
@@ -452,7 +450,11 @@ class _DirectChatPageState extends State<DirectChatPage> {
             stops: [0.0, 0.58, 1.0],
           ),
         ),
-        child: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const GlowBlobs(),
+            SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -472,12 +474,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
                             _buildSearchField(),
                             const SizedBox(height: 16),
                             if (_loading)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 40),
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                              )
+                              const SkeletonList()
                             else if (_error != null || contacts.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 40),
@@ -510,6 +507,8 @@ class _DirectChatPageState extends State<DirectChatPage> {
               ),
             ),
           ),
+        ),
+          ],
         ),
       ),
     );
@@ -652,7 +651,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
                 }
               },
               borderRadius: BorderRadius.circular(999),
-              child: Container(
+              child: NavPop(selected: selected, child: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
@@ -666,7 +665,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
                       ? _kNavyDarkText
                       : Colors.white.withValues(alpha: 0.72),
                 ),
-              ),
+              )),
             );
           }),
         ),

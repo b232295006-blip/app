@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 
@@ -162,8 +163,7 @@ class _NewsPageState extends State<NewsPage> {
       await DataService.deleteAnnouncement(item.id);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Устгаж чадсангүй.')));
+      showMascotToast(context, 'Устгаж чадсангүй.');
     }
     _load();
   }
@@ -282,12 +282,7 @@ class _NewsPageState extends State<NewsPage> {
                             _buildFilterChips(),
                             const SizedBox(height: 16),
                             if (_loading)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 40),
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                              )
+                              const SkeletonList()
                             else if (_error != null)
                               _stateText(_error!)
                             else if (items.isEmpty)
@@ -321,17 +316,7 @@ class _NewsPageState extends State<NewsPage> {
     );
   }
 
-  Widget _stateText(String t) => Padding(
-    padding: const EdgeInsets.only(top: 40),
-    child: Text(
-      t,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: Colors.white.withValues(alpha: 0.85),
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
+  Widget _stateText(String t) => EmptyState(t);
 
   Widget _buildHeader(BuildContext context) {
     return Row(
@@ -513,7 +498,7 @@ class _NewsPageState extends State<NewsPage> {
                 }
               },
               borderRadius: BorderRadius.circular(999),
-              child: Container(
+              child: NavPop(selected: selected, child: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
@@ -527,7 +512,7 @@ class _NewsPageState extends State<NewsPage> {
                       ? _kNavyDarkText
                       : Colors.white.withValues(alpha: 0.72),
                 ),
-              ),
+              )),
             );
           }),
         ),
@@ -567,14 +552,7 @@ class _NewsCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  item.category,
-                  style: TextStyle(
-                    color: metaColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                _CategoryPill(item.category),
                 Text(
                   item.timeLabel,
                   style: TextStyle(
@@ -609,6 +587,59 @@ class _NewsCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class _CategoryPill extends StatelessWidget {
+  const _CategoryPill(this.category);
+  final String category;
+
+  (Color, IconData) get _style {
+    switch (category) {
+      case 'Яаралтай':
+        return (const Color(0xFFFF5A3C), Icons.priority_high_rounded);
+      case 'Үйл явдал':
+        return (const Color(0xFF5E8F00), Icons.celebration_rounded);
+      case 'Хуваарь':
+        return (const Color(0xFF2308C4), Icons.event_note_rounded);
+      case 'Документ':
+        return (const Color(0xFF0F766E), Icons.description_rounded);
+      case 'Видео':
+        return (const Color(0xFFB4236C), Icons.play_circle_rounded);
+      case 'Линк':
+        return (const Color(0xFF5B3CFF), Icons.link_rounded);
+      default:
+        return (const Color(0xFF140094), Icons.campaign_rounded);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, icon) = _style;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(
+            category,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

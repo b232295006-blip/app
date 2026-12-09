@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../anim.dart';
 import '../i18n.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
@@ -33,6 +34,7 @@ class _LessonScreenState extends State<LessonScreen> {
       await CourseService.setLessonComplete(widget.lessonId, _uid, !completed);
       _f = CourseService.lessonDetail(widget.lessonId, _uid);
       await _f;
+      if (!completed && mounted) celebrate(context);
     } catch (e) {
       if (mounted) snack(context, 'Алдаа: $e');
     }

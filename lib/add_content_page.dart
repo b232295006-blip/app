@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 
@@ -63,10 +64,7 @@ class _AddContentPageState extends State<AddContentPage> {
   }
 
   void _showNotice(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    showMascotToast(context, message);
   }
 
   Future<void> _pickFile() async {

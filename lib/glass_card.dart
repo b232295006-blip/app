@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'anim.dart';
 
 class GlassCard extends StatelessWidget {
   final Widget child;
@@ -63,14 +64,18 @@ class GlassCard extends StatelessWidget {
       child: child,
     );
 
-    if (onTap == null) return box;
+    if (onTap == null) return Entrance(child: box);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: box,
+    return Entrance(
+      child: PressScale(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(radius),
+            child: box,
+          ),
+        ),
       ),
     );
   }

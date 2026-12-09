@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
+import '../anim.dart';
 import '../i18n.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -51,7 +52,10 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         _content.text.trim(),
         url,
       );
-      if (mounted) snack(context, 'Даалгавар амжилттай илгээгдлээ!');
+      if (mounted) {
+        snack(context, 'Даалгавар амжилттай илгээгдлээ!');
+        celebrate(context);
+      }
       setState(() {
         _f = CourseService.assignmentDetail(widget.assignmentId, _uid);
       });

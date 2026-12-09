@@ -42,10 +42,16 @@ class YdpApp extends StatelessWidget {
       title: 'YDP',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: NotificationWatcher.instance.messengerKey,
+      navigatorKey: NotificationWatcher.instance.navKey,
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: _kBgMid,
         useMaterial3: true,
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          },
+        ),
       ),
       home: const AuthGate(),
     );

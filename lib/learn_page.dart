@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 
@@ -374,10 +375,7 @@ class _LearnPageState extends State<LearnPage> {
   }
 
   void _showNotice(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    showMascotToast(context, message);
   }
 
   @override
@@ -489,7 +487,7 @@ class _LearnPageState extends State<LearnPage> {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    '$_doneLessons / $_totalLessons хичээл · ${context.read<AuthService>().profile?.stage ?? 'Stage 1'}',
+                    '$_doneLessons / $_totalLessons хичээл',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.82),
                       fontSize: 12.5,
@@ -589,24 +587,11 @@ class _LearnPageState extends State<LearnPage> {
     );
   }
 
-  Widget _stateText(String t) => Padding(
-    padding: const EdgeInsets.only(top: 40),
-    child: Text(
-      t,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: Colors.white.withValues(alpha: 0.85),
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
+  Widget _stateText(String t) => EmptyState(t);
 
   Widget _buildTopicsList() {
     if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 40),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const SkeletonList();
     }
     if (_error != null) return _stateText(_error!);
     final topics = _shownTopics;
@@ -642,10 +627,7 @@ class _LearnPageState extends State<LearnPage> {
 
   Widget _buildMaterialsList() {
     if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 40),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const SkeletonList();
     }
     if (_error != null) return _stateText(_error!);
     final materials = _shownMaterials;
@@ -789,7 +771,7 @@ class _LearnPageState extends State<LearnPage> {
                 }
               },
               borderRadius: BorderRadius.circular(999),
-              child: Container(
+              child: NavPop(selected: selected, child: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
@@ -803,7 +785,7 @@ class _LearnPageState extends State<LearnPage> {
                       ? _kNavyDarkText
                       : Colors.white.withValues(alpha: 0.72),
                 ),
-              ),
+              )),
             );
           }),
         ),
@@ -947,7 +929,19 @@ class _TopicCard extends StatelessWidget {
         radius: 26,
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
         borderColor: Colors.white.withValues(alpha: 0.58),
-        child: Column(
+        child: Stack(
+          children: [
+            Positioned(
+              right: -6,
+              bottom: 30,
+              child: Icon(
+                Icons.auto_stories_rounded,
+                size: 78,
+                color: (item.darkText ? _kNavyPrimary : Colors.white)
+                    .withValues(alpha: 0.09),
+              ),
+            ),
+            Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -1017,10 +1011,10 @@ class _TopicCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
               child: SizedBox(
                 height: 6,
-                child: LinearProgressIndicator(
-                  value: item.progress.clamp(0.0, 1.0),
+                child: AnimatedProgress(
+                  value: item.progress,
                   backgroundColor: trackBg,
-                  valueColor: AlwaysStoppedAnimation<Color>(fillBg),
+                  color: fillBg,
                 ),
               ),
             ),
@@ -1090,6 +1084,8 @@ class _TopicCard extends StatelessWidget {
                 ),
               ],
             ),
+          ],
+        ),
           ],
         ),
       ),

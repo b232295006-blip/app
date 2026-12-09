@@ -1,5 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
+import 'services/streak_service.dart';
+import 'streak_card.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -63,6 +66,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
   List<_WeeklyXpBar> _weeklyBars = const [];
   int _avgProgress = 0;
+  int _tab = 0;
+  StreakInfo _streak = const StreakInfo(1, 1);
 
   Profile get _me => context.read<AuthService>().profile!;
 
@@ -74,6 +79,9 @@ class _ProfilePageState extends State<ProfilePage> {
     _emailController = TextEditingController(text: p.email);
     _phoneController = TextEditingController(text: p.phone ?? '');
     _loadProgress();
+    StreakService.touch(p.id).then((s) {
+      if (mounted) setState(() => _streak = s);
+    });
   }
 
   Future<void> _loadProgress() async {
@@ -126,10 +134,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showNotice(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    showMascotToast(context, message);
   }
 
   Future<void> _pickAvatarFromGallery() async {
@@ -373,15 +378,42 @@ class _ProfilePageState extends State<ProfilePage> {
                               const SizedBox(height: 16),
                               _buildIdentityCard(),
                               const SizedBox(height: 14),
-                              _buildWeeklyXpCard(),
+                              _buildTabSwitcher(),
                               const SizedBox(height: 14),
-                              _buildPersonalInfoCard(),
-                              const SizedBox(height: 14),
-                              _buildLanguageCard(),
-                              const SizedBox(height: 14),
-                              _buildPasswordCard(),
-                              const SizedBox(height: 14),
-                              _buildLogoutButton(),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 260),
+                                switchInCurve: Curves.easeOutCubic,
+                                child: Column(
+                                  key: ValueKey(_tab),
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: _tab == 0
+                                      ? [
+                                          _buildWeeklyXpCard(),
+                                          const SizedBox(height: 14),
+                                          StreakCard(
+                                            streak: _streak.count,
+                                            best: _streak.best,
+                                            badges: badgesFor(
+                                              streak: _streak.count,
+                                              doneLessons: _weeklyBars
+                                                  .where((b) => b.xp > 0)
+                                                  .length,
+                                              progress: _avgProgress,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          _buildPersonalInfoCard(),
+                                        ]
+                                      : [
+                                          _buildLanguageCard(),
+                                          const SizedBox(height: 14),
+                                          _buildPasswordCard(),
+                                          const SizedBox(height: 14),
+                                          _buildLogoutButton(),
+                                        ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -413,39 +445,11 @@ class _ProfilePageState extends State<ProfilePage> {
             height: 1.05,
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: _kCoralAccent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.45),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: _kCoralAccent.withValues(alpha: 0.35),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Text(
-            (_me.stage == null || _me.stage!.trim().isEmpty
-                ? 'Stage 1'
-                : _me.stage!),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
       ],
     );
   }
 
-  Widget _buildAvatarPicker() {
+  Widget _buildAvatarPicker({double size = 62}) {
     final avatarUrl = _me.avatarUrl;
     final Widget imageWidget = (avatarUrl != null && avatarUrl.isNotEmpty)
         ? Image.network(
@@ -466,13 +470,13 @@ class _ProfilePageState extends State<ProfilePage> {
       onTap: _openAvatarActions,
       borderRadius: BorderRadius.circular(999),
       child: SizedBox(
-        width: 62,
-        height: 62,
+        width: size,
+        height: size,
         child: Stack(
           children: [
             Container(
-              width: 58,
-              height: 58,
+              width: size - 4,
+              height: size - 4,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: const Color(0xFFB8E2C8),
@@ -495,8 +499,8 @@ class _ProfilePageState extends State<ProfilePage> {
               right: 0,
               bottom: 0,
               child: Container(
-                width: 24,
-                height: 24,
+                width: size * 0.26,
+                height: size * 0.26,
                 decoration: BoxDecoration(
                   color: _kNavyPrimary,
                   shape: BoxShape.circle,
@@ -514,7 +518,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       ? Icons.add_a_photo_rounded
                       : Icons.edit_rounded,
                   color: Colors.white,
-                  size: 12,
+                  size: size * 0.13,
                 ),
               ),
             ),
@@ -539,8 +543,17 @@ class _ProfilePageState extends State<ProfilePage> {
       borderColor: Colors.white.withValues(alpha: 0.72),
       child: Row(
         children: [
-          _buildAvatarPicker(),
-          const SizedBox(width: 12),
+          SizedBox(
+            width: 62,
+            height: 62,
+            child: OverflowBox(
+              alignment: Alignment.centerLeft,
+              maxWidth: 88,
+              maxHeight: 88,
+              child: _buildAvatarPicker(size: 88),
+            ),
+          ),
+          const SizedBox(width: 40),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -583,6 +596,59 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabSwitcher() {
+    Widget opt(String label, IconData icon, int i) {
+      final sel = _tab == i;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _tab = i),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            height: 42,
+            decoration: BoxDecoration(
+              color: sel ? _kLimeCard : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 17,
+                  color: sel ? _kNavyDarkText : Colors.white70,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: sel ? _kNavyDarkText : Colors.white70,
+                    fontSize: 13.5,
+                    fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.26),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: Row(
+        children: [
+          opt('Миний мэдээлэл', Icons.person_rounded, 0),
+          opt('Тохиргоо', Icons.settings_rounded, 1),
         ],
       ),
     );
@@ -1109,7 +1175,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 }
               },
               borderRadius: BorderRadius.circular(999),
-              child: Container(
+              child: NavPop(selected: selected, child: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
@@ -1123,7 +1189,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       ? _kNavyDarkText
                       : Colors.white.withValues(alpha: 0.72),
                 ),
-              ),
+              )),
             );
           }),
         ),

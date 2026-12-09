@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
+import 'services/streak_service.dart';
+import 'streak_card.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 
@@ -45,7 +48,6 @@ class _HomePageState extends State<HomePage> {
   // Supabase-ээс ирэх утгууд
   String _userName = '';
   int _progressPercent = 0;
-  String _stageLabel = 'Stage 1';
   int _deadlineCount = 0;
   int _doneLessons = 0;
   int _totalLessons = 0;
@@ -55,6 +57,26 @@ class _HomePageState extends State<HomePage> {
   int _unread = 0;
   List<Deadline> _deadlines = [];
   String? _error;
+  StreakInfo _streak = const StreakInfo(1, 1);
+
+  String get _greeting {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Өглөөний мэнд';
+    if (h < 18) return 'Өдрийн мэнд';
+    return 'Оройн мэнд';
+  }
+
+  static const _hiMessages = [
+    'Сайн уу! Өнөөдөр нэг хичээл хийцгээе 💪',
+    'Чи сайн явж байна, үргэлжлүүл! 🔥',
+    'Дедлайнаа бүү март ⏰',
+    'Нэг алхам бүр чухал ✨',
+  ];
+  int _hiIndex = 0;
+
+  void _sayHi() {
+    showMascotToast(context, _hiMessages[_hiIndex++ % _hiMessages.length]);
+  }
 
   int get _onlineUsersCount => presence.online.length;
   int get _currentXp => _doneLessons;
@@ -103,9 +125,6 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         _userName = p.fullName.split(' ').first;
-        _stageLabel = (p.stage == null || p.stage!.trim().isEmpty)
-            ? 'Stage 1'
-            : p.stage!;
         _totalTopics = courses.length;
         _completedTopics = completed;
         _totalLessons = total;
@@ -118,6 +137,9 @@ class _HomePageState extends State<HomePage> {
         _newNewsCount = stats['announcements'] ?? 0;
         _unread = unread;
         _error = null;
+      });
+      StreakService.touch(p.id).then((s) {
+        if (mounted) setState(() => _streak = s);
       });
     } catch (e) {
       if (!mounted) return;
@@ -173,10 +195,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _showNotice(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    showMascotToast(context, message);
   }
 
   @override
@@ -204,6 +223,16 @@ class _HomePageState extends State<HomePage> {
                               _buildTopGreeting(context),
                               const SizedBox(height: 18),
                               _buildStageHeroCard(context),
+                              const SizedBox(height: 14),
+                              StreakCard(
+                                streak: _streak.count,
+                                best: _streak.best,
+                                badges: badgesFor(
+                                  streak: _streak.count,
+                                  doneLessons: _doneLessons,
+                                  progress: _progressPercent,
+                                ),
+                              ),
                               const SizedBox(height: 14),
                               _buildTwoStatCards(context),
                               const SizedBox(height: 14),
@@ -295,7 +324,7 @@ class _HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Сайн уу, ${context.watch<AuthService>().profile?.fullName.split(' ').first ?? _userName}',
+                '${_greeting}, ${context.watch<AuthService>().profile?.fullName.split(' ').first ?? _userName}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -401,7 +430,7 @@ class _HomePageState extends State<HomePage> {
                 Row(
                   children: [
                     Text(
-                      _stageLabel,
+                      'Ахиц',
                       style: const TextStyle(
                         color: _kNavyDarkText,
                         fontSize: 28,
@@ -444,17 +473,40 @@ class _HomePageState extends State<HomePage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (_deadlines.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 14,
+                        color: _kNavyDarkText.withValues(alpha: 0.75),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '${_deadlines.first.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: _kNavyDarkText.withValues(alpha: 0.75),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(999),
                   child: SizedBox(
                     height: 7,
-                    child: LinearProgressIndicator(
+                    child: AnimatedProgress(
                       value: xpRatio,
                       backgroundColor: _kNavyDarkText.withValues(alpha: 0.14),
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        _kNavyPrimary,
-                      ),
+                      color: _kNavyPrimary,
                     ),
                   ),
                 ),
@@ -499,7 +551,9 @@ class _HomePageState extends State<HomePage> {
               maxHeight: 156,
               child: Transform.translate(
                 offset: const Offset(4, 0),
-                child: SizedBox(
+                child: GestureDetector(
+                onTap: _sayHi,
+                child: FloatY(child: SizedBox(
                   width: 150,
                   height: 150,
                   child: Image.asset(
@@ -516,7 +570,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ),
-                ),
+                ))),
               ),
             ),
           ),
@@ -1019,7 +1073,7 @@ class _HomePageState extends State<HomePage> {
                 }
               },
               borderRadius: BorderRadius.circular(999),
-              child: Container(
+              child: NavPop(selected: selected, child: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
@@ -1041,7 +1095,7 @@ class _HomePageState extends State<HomePage> {
                       ? _kNavyDarkText
                       : Colors.white.withValues(alpha: 0.75),
                 ),
-              ),
+              )),
             );
           }),
         ),

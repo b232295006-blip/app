@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -178,10 +179,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _showNotice(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    showMascotToast(context, message);
   }
 
   Future<void> _sendMessage() async {
@@ -213,7 +211,11 @@ class _ChatPageState extends State<ChatPage> {
             stops: [0.0, 0.58, 1.0],
           ),
         ),
-        child: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const GlowBlobs(),
+            SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -228,7 +230,14 @@ class _ChatPageState extends State<ChatPage> {
                       padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: _kChatZoneBg.withValues(alpha: 0.72),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              const Color(0xFF16316A).withValues(alpha: 0.78),
+                              _kChatZoneBg.withValues(alpha: 0.80),
+                            ],
+                          ),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
                             color: _kChatZoneBorder,
@@ -300,6 +309,8 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
           ),
+        ),
+          ],
         ),
       ),
     );
@@ -692,7 +703,7 @@ class _ChatPageState extends State<ChatPage> {
                 }
               },
               borderRadius: BorderRadius.circular(999),
-              child: Container(
+              child: NavPop(selected: selected, child: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
@@ -706,7 +717,7 @@ class _ChatPageState extends State<ChatPage> {
                       ? _kNavyDarkText
                       : Colors.white.withValues(alpha: 0.72),
                 ),
-              ),
+              )),
             );
           }),
         ),
@@ -721,7 +732,10 @@ class _MessageBubble extends StatelessWidget {
   const _MessageBubble({required this.message});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      Entrance(child: _inner(context));
+
+  Widget _inner(BuildContext context) {
     if (message.isMe) {
       return SizedBox(
         width: double.infinity,
@@ -732,7 +746,11 @@ class _MessageBubble extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 260),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               decoration: const BoxDecoration(
-                color: _kLimeCard,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFBBE364), _kLimeCard],
+                ),
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(18),
                   topRight: Radius.circular(18),
@@ -811,7 +829,11 @@ class _MessageBubble extends StatelessWidget {
                       constraints: const BoxConstraints(maxWidth: 255),
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       decoration: const BoxDecoration(
-                        color: _kCreamCard,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFFAF5EC), _kCreamCard],
+                        ),
                         borderRadius: BorderRadius.only(
                           topLeft: Radius.circular(18),
                           topRight: Radius.circular(18),

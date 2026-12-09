@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'anim.dart';
 import 'i18n.dart';
 import 'package:provider/provider.dart';
 
@@ -142,10 +143,7 @@ class _AnonPageState extends State<AnonPage> {
   }
 
   void _showNotice(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    showMascotToast(context, message);
   }
 
   Future<void> _submitAnonPost() async {
@@ -194,17 +192,7 @@ class _AnonPageState extends State<AnonPage> {
     }
   }
 
-  Widget _stateText(String t) => Padding(
-    padding: const EdgeInsets.only(top: 30),
-    child: Text(
-      t,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: Colors.white.withValues(alpha: 0.85),
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
+  Widget _stateText(String t) => EmptyState(t);
 
   Widget _buildFeedbackCard() {
     final staff = context.read<AuthService>().profile?.isStaff ?? false;
@@ -608,7 +596,7 @@ class _AnonPageState extends State<AnonPage> {
                 }
               },
               borderRadius: BorderRadius.circular(999),
-              child: Container(
+              child: NavPop(selected: selected, child: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
@@ -622,7 +610,7 @@ class _AnonPageState extends State<AnonPage> {
                       ? _kNavyDarkText
                       : Colors.white.withValues(alpha: 0.72),
                 ),
-              ),
+              )),
             );
           }),
         ),

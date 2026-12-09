@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'i18n.dart';
+import 'anim.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Future<bool> confirmDialog(BuildContext context, String text) async {
@@ -25,8 +26,7 @@ Future<bool> confirmDialog(BuildContext context, String text) async {
 Future<void> openUrl(String url) =>
     launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
-void snack(BuildContext context, String msg) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+void snack(BuildContext context, String msg) => showMascotToast(context, msg);
 
 Widget pill(String text, Color color) => Container(
   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),

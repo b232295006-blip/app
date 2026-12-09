@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'anim.dart';
 
 const String kAppBackgroundAsset = 'assets/image/bg_main.jpg';
 
@@ -37,6 +38,7 @@ class AppBackground extends StatelessWidget {
         ),
         if (darkOverlayOpacity > 0)
           ColoredBox(color: Colors.black.withValues(alpha: darkOverlayOpacity)),
+        const GlowBlobs(),
         child,
       ],
     );
