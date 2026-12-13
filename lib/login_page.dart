@@ -1,13 +1,8 @@
-import 'dart:math' as math;
-
-import 'package:flutter/material.dart' hide Text;
-import 'anim.dart';
-import 'i18n.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import 'app_background.dart';
-import 'services/auth_service.dart';
+import 'home_page.dart';
+import 'user_role.dart';
 
 const String _kAvatarAsset = 'assets/image/avatar.png';
 const Color _kCreamCardTop = Color(0xFFFAF5EC);
@@ -34,7 +29,8 @@ class _LoginPageState extends State<LoginPage> {
   static const double _avatarOffsetY = -150;
   static const double _cardTopPadding = 168;
 
-  final TextEditingController _identifierController = TextEditingController();
+  final TextEditingController _identifierController =
+      TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   @override
@@ -45,9 +41,16 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _showNotice(String message) {
-    showMascotToast(context, message);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
+  /// Бүртгэлийг зөвхөн админ үүсгэнэ. Энд зөвхөн нэвтэрнэ, бүртгүүлэхгүй.
   Future<void> _handleLogin() async {
     final identifier = _identifierController.text.trim();
     final password = _passwordController.text;
@@ -58,55 +61,74 @@ class _LoginPageState extends State<LoginPage> {
     }
 
     setState(() => _isSubmitting = true);
-    final err = await context.read<AuthService>().signIn(
-      identifier: identifier,
-      password: password,
-      role: _selectedRole == 1 ? 'faci' : 'student',
-    );
+    final error = await _signIn(identifier, password);
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    if (err != null) {
-      _showNotice(err);
+    if (error != null) {
+      _showNotice(error);
       return;
     }
-    // AuthGate нь нэвтэрсэн төлөвийг хараад HomePage руу шилжүүлнэ.
-    Navigator.of(context).popUntil((r) => r.isFirst);
-  }
 
-  Future<void> _forgotPassword() async {
-    final ctrl = TextEditingController(
-      text: _identifierController.text.contains('@')
-          ? _identifierController.text.trim()
-          : '',
-    );
-    final email = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Нууц үг сэргээх'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(hintText: tr('И-мэйл хаяг')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('Болих'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, ctrl.text.trim()),
-            child: const Text('Илгээх'),
-          ),
-        ],
+    await UserRoleController.loadCurrentRole();
+    if (!mounted) return;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+       builder: (_) => const HomePage(),
       ),
     );
-    if (email == null || email.isEmpty) return;
+  }
+
+  String? _resolvedName;
+
+  /// Амжилттай бол null, алдаа гарвал мессеж буцаана.
+  Future<String?> _signIn(String identifier, String password) async {
+    final db = Supabase.instance.client;
     try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email);
-      _showNotice('Сэргээх холбоосыг $email хаяг руу илгээлээ.');
+      var email = identifier;
+
+      // ID-аар нэвтэрвэл profiles.custom_id-аас и-мэйлийг олно
+      if (!email.contains('@')) {
+        final row = await db
+            .from('profiles')
+            .select('email')
+            .eq('custom_id', email)
+            .maybeSingle();
+        if (row == null) {
+          return 'ID олдсонгүй. Админаас авсан ID-гаа шалгана уу.';
+        }
+        email = row['email'] as String;
+      }
+
+      try {
+        await db.auth.signInWithPassword(email: email, password: password);
+      } on AuthException {
+        return 'И-мэйл/ID эсвэл нууц үг буруу байна.';
+      }
+
+      final profile = await db
+          .from('profiles')
+          .select('full_name, role')
+          .eq('id', db.auth.currentUser!.id)
+          .maybeSingle();
+
+      if (profile == null) {
+        await db.auth.signOut();
+        return 'Энэ бүртгэлийг админ идэвхжүүлээгүй байна.';
+      }
+
+      final role = (profile['role'] ?? '').toString();
+      final wanted = _selectedRole == 0 ? 'student' : 'faci';
+      if (role != 'admin' && role != wanted) {
+        await db.auth.signOut();
+        final label = _selectedRole == 0 ? 'Сурагч' : 'Фаси';
+        return 'Энэ бүртгэл "$label" эрхгүй байна.';
+      }
+
+      _resolvedName = (profile['full_name'] ?? '').toString();
+      return null;
     } catch (_) {
-      _showNotice('Илгээж чадсангүй. И-мэйлээ шалгаад дахин оролдоно уу.');
+      return 'Алдаа гарлаа. Интернэтээ шалгаад дахин оролдоно уу.';
     }
   }
 
@@ -197,8 +219,9 @@ class _LoginPageState extends State<LoginPage> {
                               children: [
                                 _SlidingRoleSwitcher(
                                   selectedIndex: _selectedRole,
-                                  onChanged: (index) =>
-                                      setState(() => _selectedRole = index),
+                                  onChanged: (index) => setState(
+                                    () => _selectedRole = index,
+                                  ),
                                 ),
                                 const SizedBox(height: 18),
                                 const Text(
@@ -221,10 +244,9 @@ class _LoginPageState extends State<LoginPage> {
                                   decoration: InputDecoration(
                                     filled: true,
                                     fillColor: _kCreamField,
-                                    hintText: tr('И-мэйл эсвэл YDP ID'),
-                                    hintStyle: const TextStyle(
-                                      color: _kMutedText,
-                                    ),
+                                    hintText: 'nomi.24@ydp.mn',
+                                    hintStyle:
+                                        const TextStyle(color: _kMutedText),
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 16,
                                       vertical: 14,
@@ -232,9 +254,8 @@ class _LoginPageState extends State<LoginPage> {
                                     enabledBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(14),
                                       borderSide: BorderSide(
-                                        color: _kNavyDarkText.withValues(
-                                          alpha: 0.12,
-                                        ),
+                                        color: _kNavyDarkText
+                                            .withValues(alpha: 0.12),
                                         width: 1,
                                       ),
                                     ),
@@ -289,9 +310,8 @@ class _LoginPageState extends State<LoginPage> {
                                     enabledBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(14),
                                       borderSide: BorderSide(
-                                        color: _kNavyDarkText.withValues(
-                                          alpha: 0.12,
-                                        ),
+                                        color: _kNavyDarkText
+                                            .withValues(alpha: 0.12),
                                         width: 1,
                                       ),
                                     ),
@@ -308,7 +328,9 @@ class _LoginPageState extends State<LoginPage> {
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton(
-                                    onPressed: _forgotPassword,
+                                    onPressed: () => _showNotice(
+                                      'Нууц үгээ мартсан бол админд хандана уу.',
+                                    ),
                                     style: TextButton.styleFrom(
                                       padding: EdgeInsets.zero,
                                       minimumSize: const Size(0, 28),
@@ -334,29 +356,23 @@ class _LoginPageState extends State<LoginPage> {
                                       end: Alignment.bottomRight,
                                       colors: _isSubmitting
                                           ? [
-                                              _kNavyGlow.withValues(
-                                                alpha: 0.55,
-                                              ),
-                                              _kNavyPrimary.withValues(
-                                                alpha: 0.55,
-                                              ),
+                                              _kNavyGlow.withValues(alpha: 0.55),
+                                              _kNavyPrimary
+                                                  .withValues(alpha: 0.55),
                                             ]
                                           : const [_kNavyGlow, _kNavyPrimary],
                                     ),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.28,
-                                      ),
+                                      color: Colors.white.withValues(alpha: 0.28),
                                       width: 1,
                                     ),
                                     boxShadow: _isSubmitting
                                         ? null
                                         : [
                                             BoxShadow(
-                                              color: _kNavyPrimary.withValues(
-                                                alpha: 0.50,
-                                              ),
+                                              color: _kNavyPrimary
+                                                  .withValues(alpha: 0.50),
                                               blurRadius: 20,
                                               spreadRadius: -1,
                                               offset: const Offset(0, 7),
@@ -364,9 +380,8 @@ class _LoginPageState extends State<LoginPage> {
                                           ],
                                   ),
                                   child: ElevatedButton(
-                                    onPressed: _isSubmitting
-                                        ? null
-                                        : _handleLogin,
+                                    onPressed:
+                                        _isSubmitting ? null : _handleLogin,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.transparent,
                                       shadowColor: Colors.transparent,
@@ -375,9 +390,7 @@ class _LoginPageState extends State<LoginPage> {
                                       foregroundColor: Colors.white,
                                       elevation: 0,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
+                                        borderRadius: BorderRadius.circular(999),
                                       ),
                                     ),
                                     child: _isSubmitting
@@ -398,69 +411,15 @@ class _LoginPageState extends State<LoginPage> {
                                           ),
                                   ),
                                 ),
-                                const SizedBox(height: 16),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Divider(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.14,
-                                        ),
-                                        thickness: 1,
-                                      ),
-                                    ),
-                                    const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                      ),
-                                      child: Text(
-                                        'Эсвэл',
-                                        style: TextStyle(
-                                          color: _kMutedText,
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Divider(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.14,
-                                        ),
-                                        thickness: 1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                                 const SizedBox(height: 14),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _SocialAuthButton(
-                                        label: 'Google',
-                                        leading: const _GoogleColorLogo(
-                                          size: 18,
-                                        ),
-                                        onTap: () => _showNotice(
-                                          'Google нэвтрэлтийг дараа холбоно.',
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: _SocialAuthButton(
-                                        label: 'Apple',
-                                        leading: const Icon(
-                                          Icons.apple,
-                                          color: _kNavyDarkText,
-                                          size: 20,
-                                        ),
-                                        onTap: () => _showNotice(
-                                          'Apple нэвтрэлтийг дараа холбоно.',
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                const Text(
+                                  'Бүртгэлийг зөвхөн админ олгоно.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: _kMutedText,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ],
                             ),
@@ -598,109 +557,10 @@ class _RoleOptionItem extends StatelessWidget {
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
-          child: Text(label, textAlign: TextAlign.center),
-        ),
-      ),
-    );
-  }
-}
-
-class _GoogleColorLogo extends StatelessWidget {
-  final double size;
-  const _GoogleColorLogo({this.size = 18});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(painter: _GoogleLogoPainter()),
-    );
-  }
-}
-
-class _GoogleLogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final strokeWidth = size.width * 0.21;
-    final radius = (size.width - strokeWidth) / 2;
-    final center = Offset(size.width / 2, size.height / 2);
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-
-    paint.color = const Color(0xFFEA4335);
-    canvas.drawArc(rect, -math.pi * 0.72, math.pi * 0.52, false, paint);
-
-    paint.color = const Color(0xFFFBBC05);
-    canvas.drawArc(rect, math.pi * 0.80, math.pi * 0.36, false, paint);
-
-    paint.color = const Color(0xFF34A853);
-    canvas.drawArc(rect, math.pi * 0.16, math.pi * 0.64, false, paint);
-
-    paint.color = const Color(0xFF4285F4);
-    canvas.drawArc(rect, -math.pi * 0.20, math.pi * 0.36, false, paint);
-
-    final barPaint = Paint()
-      ..color = const Color(0xFF4285F4)
-      ..strokeWidth = strokeWidth * 0.92
-      ..strokeCap = StrokeCap.butt;
-    canvas.drawLine(
-      Offset(size.width * 0.52, size.height * 0.50),
-      Offset(size.width * 0.92, size.height * 0.50),
-      barPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _SocialAuthButton extends StatelessWidget {
-  final String label;
-  final Widget leading;
-  final VoidCallback onTap;
-
-  const _SocialAuthButton({
-    required this.label,
-    required this.leading,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: _kCreamField,
-          foregroundColor: _kNavyDarkText,
-          side: BorderSide(
-            color: _kNavyDarkText.withValues(alpha: 0.12),
-            width: 1,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            leading,
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: const TextStyle(
-                color: _kNavyDarkText,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
         ),
       ),
     );
