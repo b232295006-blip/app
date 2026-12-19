@@ -13,7 +13,7 @@ import 'glass_card.dart';
 import 'learn_page.dart';
 import 'news_page.dart';
 import 'profile_page.dart';
-import 'screens/attendance_screen.dart';
+import 'admin_dashboard_page.dart';
 import 'services/auth_service.dart';
 import 'services/course_service.dart';
 import 'services/data_service.dart';
@@ -848,19 +848,14 @@ class _HomePageState extends State<HomePage> {
       borderColor: Colors.white.withValues(alpha: 0.72),
       onTap: () {
         Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Ирц')),
-              body: const AttendanceScreen(),
-            ),
-          ),
+          MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
         );
       },
       child: const Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'Ирц бүртгэл',
+            'Админ самбар',
             style: TextStyle(
               color: _kNavyDarkText,
               fontSize: 13.5,
